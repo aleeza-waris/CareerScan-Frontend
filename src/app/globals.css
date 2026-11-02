@@ -1,26 +1,88 @@
+@layer theme, base, antd, components, utilities;
 @import "tailwindcss";
 
 :root {
+  color-scheme: light;
   --background: #ffffff;
-  --foreground: #171717;
+  --foreground: #413333;
+  --cream: #f5ebdd;
+  --coral: #f2765e;
+  --coral-dark: #d96a4e;
+  --coral-50: #fff3ef;
+  --coral-100: #ffe7df;
+  --coral-200: #ffd0c3;
+  --coral-300: #f6a28e;
+  --navy: #315b8c;
+  --charcoal: #413333;
+  --muted-foreground: #64748b;
+  --cream-50: #fdf9f5;
+  --cream-100: #f7eee2;
 }
 
 @theme inline {
   --color-background: var(--background);
   --color-foreground: var(--foreground);
+  --color-cream: var(--cream);
+  --color-cream-50: var(--cream-50);
+  --color-cream-100: var(--cream-100);
+  --color-coral: var(--coral);
+  --color-coral-dark: var(--coral-dark);
+  --color-coral-50: var(--coral-50);
+  --color-coral-100: var(--coral-100);
+  --color-coral-200: var(--coral-200);
+  --color-coral-300: var(--coral-300);
+  --color-navy: var(--navy);
+  --color-charcoal: var(--charcoal);
+  --color-muted-foreground: var(--muted-foreground);
   --font-sans: var(--font-geist-sans);
   --font-mono: var(--font-geist-mono);
 }
 
-@media (prefers-color-scheme: dark) {
-  :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
-  }
+html {
+  scroll-behavior: smooth;
 }
 
 body {
+  min-height: 100vh;
   background: var(--background);
   color: var(--foreground);
-  font-family: Arial, Helvetica, sans-serif;
+  font-family: var(--font-geist-sans), Arial, Helvetica, sans-serif;
+}
+
+::selection {
+  background: rgb(242 118 94 / 20%);
+}
+
+.tiptap-document .tiptap {
+  min-height: 24rem;
+  outline: none;
+}
+
+.tiptap-document h1,
+.tiptap-document h2,
+.tiptap-document h3,
+.tiptap-document h4,
+.tiptap-document h5,
+.tiptap-document h6 {
+  margin: 1.25em 0 0.5em;
+  color: var(--charcoal);
+  font-weight: 700;
+  line-height: 1.3;
+}
+
+.tiptap-document h1 { font-size: 1.75rem; }
+.tiptap-document h2 { font-size: 1.5rem; }
+.tiptap-document h3 { font-size: 1.25rem; }
+.tiptap-document p { margin: 0.7em 0; }
+.tiptap-document ul,
+.tiptap-document ol { margin: 0.75em 0; padding-left: 1.5rem; }
+.tiptap-document ul { list-style: disc; }
+.tiptap-document ol { list-style: decimal; }
+.tiptap-document li { padding-left: 0.15rem; }
+.tiptap-document p.is-editor-empty:first-child::before {
+  float: left;
+  height: 0;
+  color: #94a3b8;
+  content: attr(data-placeholder);
+  pointer-events: none;
 }

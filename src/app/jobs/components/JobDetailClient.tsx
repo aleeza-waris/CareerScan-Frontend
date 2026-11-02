@@ -1,0 +1,69 @@
+'use client';
+
+import Link from 'next/link';
+import { useQuery } from '@tanstack/react-query';
+import { ArrowLeft, ArrowUpRight, BriefcaseBusiness, CalendarDays, FileText, LoaderCircle } from 'lucide-react';
+import { Button } from '@/components/common/Button';
+import { ErrorAlert } from '@/components/common/ErrorAlert';
+import { LoadingSpinner } from '@/components/common/LoadingSpinner';
+import { getApiErrorMessage } from '@/lib/api';
+import { listAnalyses } from '@/lib/analysisApi';
+import { getJob } from '@/lib/jobApi';
+import type { Analysis, ApiResponse, JobApplication } from '@/lib/types';
+
+function responseData<T>(response: { data: ApiResponse<T> }): T {
+  if (!response.data.success) throw new Error(response.data.error);
+  if (!response.data.data) throw new Error('The server returned an empty response.');
+  return response.data.data;
+}
+
+export function JobDetailClient({ id }: { id: string }) {
+  const jobQuery = useQuery({
+    queryKey: ['jobs', id],
+    queryFn: async () => responseData(await getJob(id)).job,
+    enabled: Boolean(id),
+  });
+  const analysisQuery = useQuery({
+    queryKey: ['analyses', 'history'],
+    queryFn: async () => responseData(await listAnalyses()).analyses,
+    enabled: jobQuery.data?.status === 'analyzed',
+    staleTime: 30_000,
+  });
+
+  if (jobQuery.isLoading) return <LoadingSpinner label="Loading job details..." className="min-h-[55vh]" />;
+  if (jobQuery.isError || !jobQuery.data) return <section className="mx-auto max-w-3xl space-y-4 rounded-2xl border border-slate-200 bg-white p-6"><h1 className="text-xl font-semibold text-charcoal">Job details could not load</h1><ErrorAlert message={getApiErrorMessage(jobQuery.error, 'Check your connection and try again.')} /><Button variant="outline" onClick={() => void jobQuery.refetch()}>Try again</Button></section>;
+  const relatedAnalyses = analysisQuery.data?.filter((analysis) => analysis.jobApplicationId === id) ?? [];
+  return <JobDetail job={jobQuery.data} analyses={relatedAnalyses} analysisLoading={analysisQuery.isLoading} analysisError={analysisQuery.isError ? getApiErrorMessage(analysisQuery.error, 'Analysis details could not load.') : null} />;
+}
+
+function JobDetail({ job, analyses, analysisLoading, analysisError }: { job: JobApplication; analyses: Analysis[]; analysisLoading: boolean; analysisError: string | null }) {
+  const latestAnalysis = [...analyses].sort((first, second) => new Date(second.createdAt).getTime() - new Date(first.createdAt).getTime())[0];
+  const status = job.isAnalyzing ? 'Analysis in progress' : job.status === 'analyzed' ? 'Analyzed' : 'Draft';
+  return (
+    <div className="mx-auto max-w-5xl space-y-6">
+      <Link href="/jobs" className="inline-flex min-h-9 items-center gap-2 rounded-lg px-2 text-sm font-medium text-navy hover:bg-[#edf2f8] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-coral"><ArrowLeft className="h-4 w-4" /> Back to jobs</Link>
+      <header className="rounded-2xl border border-slate-200 bg-white p-5 sm:p-7">
+        <div className="flex flex-wrap items-start justify-between gap-4"><div className="min-w-0"><p className="text-xs font-semibold uppercase tracking-[0.14em] text-navy">Job target</p><h1 className="mt-2 break-words text-2xl font-bold text-charcoal sm:text-3xl">{job.jobTitle}</h1><p className="mt-1 text-base text-slate-600">{job.company || 'Company not provided'}</p></div><span className={`rounded-full px-3 py-1 text-xs font-semibold ${job.status === 'analyzed' ? 'bg-emerald-50 text-emerald-800' : 'bg-amber-50 text-amber-800'}`}>{status}</span></div>
+        <div className="mt-5 flex flex-wrap gap-2"><Link href={`/cvs/${job.cvVersionId}`} className="inline-flex min-h-10 items-center gap-2 rounded-xl border border-slate-300 px-4 text-sm font-semibold text-navy hover:bg-slate-50"><FileText className="h-4 w-4" /> View associated CV</Link>{job.status === 'analyzed' && <a href="#related-analysis" className="inline-flex min-h-10 items-center gap-2 rounded-xl border border-slate-300 px-4 text-sm font-semibold text-navy hover:bg-slate-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-coral">View related analysis</a>}<span className="inline-flex min-h-10 items-center gap-2 rounded-xl bg-slate-50 px-4 text-sm text-slate-600"><CalendarDays className="h-4 w-4" /> Added {new Intl.DateTimeFormat(undefined, { dateStyle: 'medium' }).format(new Date(job.createdAt))}</span></div>
+      </header>
+
+      <section className="rounded-2xl border border-slate-200 bg-white p-5 sm:p-7"><h2 className="flex items-center gap-2 text-lg font-semibold text-charcoal"><BriefcaseBusiness className="h-5 w-5 text-navy" /> Job description</h2><div className="mt-4 max-h-[60vh] overflow-y-auto whitespace-pre-wrap break-words rounded-xl bg-slate-50 p-4 text-sm leading-7 text-slate-700">{job.jobDescription || 'No description was returned for this job.'}</div></section>
+
+      <section id="related-analysis" className="scroll-mt-6 rounded-2xl border border-slate-200 bg-white p-5 sm:p-7"><h2 className="text-lg font-semibold text-charcoal">Related analysis</h2>{job.isAnalyzing ? <p className="mt-3 flex items-center gap-2 text-sm text-slate-600"><LoaderCircle className="h-4 w-4 animate-spin text-navy" /> An analysis is running for this job.</p> : job.status !== 'analyzed' ? <p className="mt-2 text-sm leading-6 text-slate-600">No completed analysis is associated with this job yet.</p> : analysisLoading ? <LoadingSpinner className="min-h-24" /> : analysisError ? <div className="mt-3"><ErrorAlert message={analysisError} /></div> : latestAnalysis ? <AnalysisSummary analysis={latestAnalysis} /> : <p className="mt-2 text-sm leading-6 text-slate-600">The job is marked analyzed, but no committed analysis record was returned.</p>}</section>
+
+      <p className="text-xs leading-5 text-slate-500">Job details are read-only here. The current backend provides job creation, listing, and retrieval; it does not expose job edit or delete operations.</p>
+    </div>
+  );
+}
+
+function AnalysisSummary({ analysis }: { analysis: Analysis }) {
+  return (
+    <div className="mt-4 rounded-xl bg-[#f7f8fb] p-4 sm:p-5">
+      <div className="flex flex-wrap items-center justify-between gap-3"><div><p className="text-xs font-medium uppercase tracking-wide text-slate-500">Overall match</p><p className="mt-1 text-3xl font-bold text-navy">{analysis.overallMatchScore}%</p></div><p className="text-xs text-slate-500">{new Intl.DateTimeFormat(undefined, { dateStyle: 'medium' }).format(new Date(analysis.createdAt))}</p></div>
+      <p className="mt-4 whitespace-pre-line text-sm leading-6 text-slate-700">{analysis.executiveSummary}</p>
+      {analysis.matchingKeywords.length > 0 && <div className="mt-4"><h3 className="text-xs font-semibold uppercase tracking-wide text-slate-500">Matching keywords</h3><ul className="mt-2 flex flex-wrap gap-2">{analysis.matchingKeywords.map((keyword, index) => <li key={`${keyword}-${index}`} className="rounded-full bg-emerald-50 px-2.5 py-1 text-xs font-medium text-emerald-800">{keyword}</li>)}</ul></div>}
+      {analysis.missingKeywords.length > 0 && <div className="mt-4"><h3 className="text-xs font-semibold uppercase tracking-wide text-slate-500">Missing keywords</h3><ul className="mt-2 flex flex-wrap gap-2">{analysis.missingKeywords.map((keyword, index) => <li key={`${keyword}-${index}`} className="rounded-full bg-amber-50 px-2.5 py-1 text-xs font-medium text-amber-900">{keyword}</li>)}</ul></div>}
+      <Link href={`/analyses?analysisId=${encodeURIComponent(analysis.id)}`} className="mt-4 inline-flex min-h-9 items-center gap-1 rounded-lg px-2 text-sm font-semibold text-navy hover:bg-white">Open full analysis <ArrowUpRight className="h-4 w-4" /></Link>
+    </div>
+  );
+}
