@@ -4,25 +4,20 @@ import { useState } from 'react';
 import { useFormContext, useWatch } from 'react-hook-form';
 import { Plus, Trash2 } from 'lucide-react';
 import { Button } from '@/components/common/Button';
-import type { ProfileFormValues } from '@/lib/validations/profile.schema';
+import type { ProfileFormInput } from '@/lib/validations/profile.schema';
 
 export function SkillsSection() {
-  const { control, getFieldState, setValue } = useFormContext<ProfileFormValues>();
+  const { control, getFieldState, setValue } = useFormContext<ProfileFormInput>();
   const skills = useWatch({ control, name: 'skills' }) ?? [];
   const [newSkill, setNewSkill] = useState('');
   const [addError, setAddError] = useState<string | null>(null);
   const skillsError = getFieldState('skills').error;
-  const duplicateSkills = skills.some((skill, index) => skills.slice(0, index).some((existing) => existing.trim().toLocaleLowerCase() === skill.trim().toLocaleLowerCase()));
   const emptySkill = skills.some((skill) => !skill.trim());
 
   function addSkill() {
     const skill = newSkill.trim();
     if (!skill) {
       setAddError('Enter a skill before adding it.');
-      return;
-    }
-    if (skills.some((existing) => existing.trim().toLocaleLowerCase() === skill.toLocaleLowerCase())) {
-      setAddError('That skill is already in your profile.');
       return;
     }
     setValue('skills', [...skills, skill], { shouldDirty: true, shouldValidate: true });
@@ -42,11 +37,11 @@ export function SkillsSection() {
       <ul className="mb-4 flex min-h-9 flex-wrap gap-2" aria-label="Profile skills">
         {skills.map((skill, index) => (
           <li key={`${skill}-${index}`} className="inline-flex items-center gap-1.5 rounded-full bg-[#edf2f8] py-1 pl-3 pr-1.5 text-sm font-medium text-navy">
-            {skill}
+            {skill.trim() || <span className="italic text-slate-500">Empty skill</span>}
             <button
               type="button"
               onClick={() => setValue('skills', skills.filter((_, skillIndex) => skillIndex !== index), { shouldDirty: true, shouldValidate: true })}
-              aria-label={`Remove ${skill}`}
+              aria-label={`Remove ${skill.trim() || 'empty skill'}`}
               className="flex h-6 w-6 items-center justify-center rounded-full text-navy/65 hover:bg-white hover:text-coral focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-coral"
             >
               <Trash2 aria-hidden="true" className="h-3.5 w-3.5" />
@@ -69,9 +64,9 @@ export function SkillsSection() {
           <Plus aria-hidden="true" className="h-4 w-4" /> Add skill
         </Button>
       </div>
-      {(addError || skillsError?.message || duplicateSkills || emptySkill) && (
+      {(addError || skillsError?.message || emptySkill) && (
         <p className="mt-2 text-xs text-rose-700" role="alert">
-          {addError || skillsError?.message || (duplicateSkills ? 'Skills must not contain duplicates.' : 'Remove any empty skill before saving.')}
+          {addError || skillsError?.message || 'Blank skills will be removed when you save.'}
         </p>
       )}
     </section>

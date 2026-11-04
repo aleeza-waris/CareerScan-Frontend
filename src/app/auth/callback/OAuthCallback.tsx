@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
+import { useQueryClient } from '@tanstack/react-query';
 import { CircleAlert, ShieldCheck } from 'lucide-react';
 import { AuthLayout } from '@/components/layout/AuthLayout';
 import { Button } from '@/components/common/Button';
@@ -33,6 +34,7 @@ function getOAuthErrorMessage(code: string): string {
 
 export default function OAuthCallback({ code, errorCode }: { code?: string; errorCode?: string }) {
   const router = useRouter();
+  const queryClient = useQueryClient();
   const [loading, setLoading] = useState(Boolean(code && !errorCode));
   const [error, setError] = useState<string | null>(() => {
     if (errorCode) return getOAuthErrorMessage(errorCode);
@@ -53,6 +55,7 @@ export default function OAuthCallback({ code, errorCode }: { code?: string; erro
         if (!result.success || !isAuthTokens(result.data)) {
           throw new Error(result.success ? 'Google sign-in returned an incomplete session. Please try again.' : result.error);
         }
+        queryClient.clear();
         setToken(result.data.token);
         setUser(result.data.user);
         router.replace(takeReturnTo());
@@ -63,7 +66,7 @@ export default function OAuthCallback({ code, errorCode }: { code?: string; erro
     }
 
     void redeemCode();
-  }, [code, errorCode, router]);
+  }, [code, errorCode, queryClient, router]);
 
   return (
     <AuthLayout>

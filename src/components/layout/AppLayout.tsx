@@ -17,6 +17,7 @@ import {
   UserRound,
   X,
 } from 'lucide-react';
+import { AppDialog } from '@/components/common/AppDialog';
 import { Button } from '@/components/common/Button';
 import { ErrorAlert } from '@/components/common/ErrorAlert';
 import { Logo } from '@/components/layout/Logo';
@@ -132,6 +133,7 @@ export function AppLayout({
   const queryClient = useQueryClient();
 
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+  const [logoutConfirmationOpen, setLogoutConfirmationOpen] = useState(false);
   const [loggingOut, setLoggingOut] = useState(false);
   const [logoutError, setLogoutError] = useState<string | null>(null);
   const menuButtonRef = useRef<HTMLButtonElement>(null);
@@ -156,6 +158,18 @@ export function AppLayout({
     return () => window.removeEventListener('keydown', closeOnEscape);
   }, [mobileMenuOpen]);
 
+  function openLogoutConfirmation() {
+    if (loggingOut) return;
+    setLogoutError(null);
+    setLogoutConfirmationOpen(true);
+  }
+
+  function closeLogoutConfirmation() {
+    if (loggingOut) return;
+    setLogoutConfirmationOpen(false);
+    setLogoutError(null);
+  }
+
   async function handleLogout() {
     if (loggingOut) return;
 
@@ -170,13 +184,15 @@ export function AppLayout({
       }
 
       clearToken();
-      queryClient.removeQueries({ queryKey: ['auth', 'me'] });
-      router.replace('/auth');
+      queryClient.clear();
+      setLogoutConfirmationOpen(false);
+      router.replace('/');
     } catch (error: unknown) {
       if (axios.isAxiosError(error) && error.response?.status === 401) {
         clearToken();
-        queryClient.removeQueries({ queryKey: ['auth', 'me'] });
-        router.replace('/auth');
+        queryClient.clear();
+        setLogoutConfirmationOpen(false);
+        router.replace('/');
         return;
       }
 
@@ -197,12 +213,12 @@ export function AppLayout({
         {/* Logo */}
         <div className="flex h-[76px] shrink-0 items-center justify-between border-b border-white/15 px-1">
           <Link
-            href="/dashboard"
-            aria-label="CareerScan AI dashboard"
+            href="/"
+            aria-label="CareerScan AI home"
             onClick={() => setMobileMenuOpen(false)}
             className="min-w-0"
           >
-            <Logo isDark className={mobile ? 'h-[72px] w-[184px]' : 'h-[90px] w-[224px]'} />
+            <Logo isDark className={mobile ? 'h-20 w-44' : 'h-22 w-45'} />
           </Link>
 
           {mobile && (
@@ -233,12 +249,12 @@ export function AppLayout({
               onClick={() => setMobileMenuOpen(false)}
               className="mb-3 flex min-w-0 items-center gap-3 rounded-xl px-2 py-2 hover:bg-white/10"
             >
-              <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-white/15 text-sm font-semibold">
+              <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-cream text-sm font-semibold text-navy">
                 {user.name.trim().slice(0, 1).toUpperCase()}
               </span>
 
               <span className="min-w-0 flex-1">
-                <span className="block truncate text-sm font-semibold">
+                <span className="block truncate text-sm font-semibold text-white">
                   {user.name}
                 </span>
                 <span className="block truncate text-xs text-white/70">
@@ -248,25 +264,15 @@ export function AppLayout({
             </Link>
           )}
 
-          {logoutError && (
-            <div className="mb-3" role="alert">
-              <ErrorAlert message={logoutError} />
-            </div>
-          )}
-
           <Button
             type="button"
             variant="ghost"
-            onClick={handleLogout}
+            onClick={openLogoutConfirmation}
             disabled={loggingOut}
-            isLoading={loggingOut}
-            loadingText="Signing out..."
             className="w-full justify-start px-3 text-white hover:bg-white/10 hover:text-white"
           >
-            {!loggingOut && (
-              <LogOut aria-hidden="true" className="h-5 w-5" />
-            )}
-            {!loggingOut && 'Sign out'}
+            <LogOut className="h-5 w-5" />
+            Sign out
           </Button>
         </div>
       </aside>
@@ -313,7 +319,29 @@ export function AppLayout({
           {children}
         </main>
       </div>
+
+      <AppDialog
+        open={logoutConfirmationOpen}
+        title="Sign out?"
+        onClose={closeLogoutConfirmation}
+        closeDisabled={loggingOut}
+        className="max-w-md"
+      >
+        <div className="space-y-5">
+          <p className="text-sm leading-6 text-slate-600">
+            Are you sure you want to sign out of CareerScan AI?
+          </p>
+          {logoutError && <ErrorAlert message={logoutError} />}
+          <div className="flex justify-end gap-2">
+            <Button type="button" variant="outline" disabled={loggingOut} onClick={closeLogoutConfirmation}>
+              Cancel
+            </Button>
+            <Button type="button" disabled={loggingOut} isLoading={loggingOut} loadingText="Signing out..." onClick={handleLogout}>
+              Confirm sign out
+            </Button>
+          </div>
+        </div>
+      </AppDialog>
     </div>
   );
 }
-

@@ -4,6 +4,7 @@ import { Suspense } from 'react';
 import "./globals.css";
 import { Providers } from "@/components/providers";
 import { AntdRegistry } from '@ant-design/nextjs-registry';
+import favicon from './favicon.ico.png';
 
 const geistSans = Geist({
   variable: "--font-geist-sans",
@@ -19,7 +20,7 @@ export const metadata: Metadata = {
   title: "CareerScan AI",
   description: "AI-powered career assistant for CV analysis and job applications",
   icons: {
-    icon: "/favicon.png",
+    icon: favicon.src,
   },
 };
 

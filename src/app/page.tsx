@@ -13,6 +13,7 @@ import {
   Workflow,
 } from 'lucide-react';
 import { Logo } from '@/components/layout/Logo';
+import { AuthNavActions } from '@/components/layout/AuthNavActions';
 
 const features = [
   { icon: FileText, title: 'CV workspace', description: 'Keep your CV versions together and review the text extracted from your documents.' },
@@ -34,17 +35,14 @@ export default function Home() {
       <header className="sticky top-0 z-40 border-b border-slate-200/80 bg-white/95 px-4 backdrop-blur sm:px-6">
         <div className="mx-auto flex h-[76px] max-w-7xl items-center justify-between gap-4">
           <Link href="/" aria-label="CareerScan AI home" className="shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-coral">
-            <Logo className="h-20 w-40 sm:h-30 sm:w-48" />
+            <Logo className="h-20 w-44 sm:h-30 sm:w-48" />
           </Link>
           <nav aria-label="Main navigation" className="hidden items-center gap-7 text-sm font-medium text-slate-600 md:flex">
             <a href="#features" className="transition hover:text-navy">Features</a>
             <a href="#how-it-works" className="transition hover:text-navy">How it works</a>
             <a href="#benefits" className="transition hover:text-navy">Why CareerScan</a>
           </nav>
-          <div className="flex shrink-0 items-center gap-2 sm:gap-4">
-            <Link href="/auth" className="rounded-lg px-2 py-2 text-sm font-semibold text-navy transition hover:bg-slate-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-coral sm:px-3">Sign in</Link>
-            <Link href="/auth?mode=register" className="inline-flex min-h-10 items-center justify-center rounded-xl bg-coral px-3 text-sm font-semibold text-white shadow-sm transition hover:bg-coral-dark focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-coral focus-visible:ring-offset-2 sm:px-4">Get started</Link>
-          </div>
+          <AuthNavActions />
         </div>
       </header>
 
@@ -108,7 +106,7 @@ export default function Home() {
 
         <section id="benefits" className="bg-[#f8fafc] px-4 py-16 sm:px-6 sm:py-20">
           <div className="mx-auto max-w-7xl">
-            <div className="mb-9 max-w-2xl">
+            <div className="mx-auto mb-9 max-w-2xl text-center">
               <p className="text-xs font-semibold uppercase tracking-[0.14em] text-coral">Why CareerScan AI</p>
               <h2 className="mt-3 text-3xl font-bold tracking-tight text-charcoal sm:text-4xl">More clarity, less guesswork</h2>
             </div>
@@ -124,15 +122,15 @@ export default function Home() {
         </section>
       </main>
 
-      <footer className="bg-navy px-4 py-5 text-white sm:px-6 sm:py-3">
+      <footer className="border-t border-coral/70 bg-[#315B8C] px-4 py-5 text-white sm:px-6 sm:py-3">
         <div className="mx-auto grid min-w-0 max-w-7xl grid-cols-1 justify-items-center gap-4 text-center sm:grid-cols-[minmax(0,1fr)_minmax(0,1fr)] sm:items-center sm:justify-items-stretch sm:text-left lg:flex lg:items-center lg:justify-between">
-          <Link href="/" aria-label="CareerScan AI home" className="min-w-0 sm:justify-self-start"><Logo isDark className="h-20 w-40 sm:h-30 sm:w-48" /></Link>
-          <nav aria-label="Footer navigation" className="flex min-w-0 max-w-full flex-wrap justify-center gap-x-5 gap-y-2 text-sm text-white/80 sm:col-start-2 sm:row-start-1 sm:justify-self-end lg:order-2">
-            <a href="#features" className="transition hover:text-white">Features</a>
-            <a href="#how-it-works" className="transition hover:text-white">How it works</a>
-            <Link href="/auth" className="transition hover:text-white">Sign in</Link>
+          <Link href="/" aria-label="CareerScan AI home" className="min-w-0 sm:justify-self-start"><Logo isDark className="h-20 w-44 sm:h-30 sm:w-48" /></Link>
+          <nav aria-label="Footer navigation" className="flex min-w-0 max-w-full flex-wrap justify-center gap-x-5 gap-y-2 text-sm text-white sm:col-start-2 sm:row-start-1 sm:justify-self-end lg:order-2">
+            <a href="#features" className="transition text-white hover:underline hover:decoration-coral hover:underline-offset-4">Features</a>
+            <a href="#how-it-works" className="transition text-white hover:underline hover:decoration-coral hover:underline-offset-4">How it works</a>
+            <Link href="/auth" className="transition text-white hover:underline hover:decoration-coral hover:underline-offset-4">Sign in</Link>
           </nav>
-          <p className="max-w-full break-words text-center text-xs text-white/65 sm:col-span-2 lg:order-3 lg:text-right">CareerScan AI · A clearer career workspace</p>
+          <p className="max-w-full break-words text-center text-xs text-white sm:col-span-2 lg:order-3 lg:text-right">CareerScan AI · A clearer career workspace</p>
         </div>
       </footer>
     </div>

@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useId, useMemo, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { FormProvider, useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
@@ -11,19 +11,16 @@ import { setUser } from '@/lib/auth';
 import { getApiErrorMessage } from '@/lib/api';
 import { updateProfile } from '@/lib/authApi';
 import type { User } from '@/lib/types';
-import { createProfileSchema, type ProfileFormValues } from '@/lib/validations/profile.schema';
+import { profileSchema, type ProfileFormInput, type ProfileFormValues } from '@/lib/validations/profile.schema';
 import { EducationSection } from './EducationSection';
 import { ExperienceSection } from './ExperienceSection';
 import { SkillsSection } from './SkillsSection';
 
 export function ProfileForm({ user }: { user: User }) {
   const queryClient = useQueryClient();
-  const markerKey = `${useId()}-newProfileEntry`;
-  const markerToken = useMemo(() => Symbol('new-profile-entry'), []);
   const [successMessage, setSuccessMessage] = useState<string | null>(null);
-  const schema = useMemo(() => createProfileSchema(markerKey, markerToken), [markerKey, markerToken]);
-  const form = useForm<ProfileFormValues>({
-    resolver: zodResolver(schema),
+  const form = useForm<ProfileFormInput, unknown, ProfileFormValues>({
+    resolver: zodResolver(profileSchema),
     defaultValues: {
       name: user.name ?? '',
       skills: user.profile?.skills ?? [],
@@ -33,47 +30,21 @@ export function ProfileForm({ user }: { user: User }) {
     mode: 'onSubmit',
   });
   const formIsDirty = form.formState.isDirty;
-  const getFormValues = form.getValues;
   const resetForm = form.reset;
 
   useEffect(() => {
     if (formIsDirty) return;
-
-    const preserveNewEntryMarkers = (savedEntries: unknown[], currentEntries: unknown[]) =>
-      savedEntries.map((entry, index) => {
-        const currentEntry = currentEntries[index];
-        if (
-          entry === null || typeof entry !== 'object' || Array.isArray(entry) ||
-          currentEntry === null || typeof currentEntry !== 'object' || Array.isArray(currentEntry) ||
-          Reflect.get(currentEntry, markerKey) !== markerToken
-        ) {
-          return entry;
-        }
-
-        return { ...entry, [markerKey]: markerToken };
-      });
-
-    const currentValues = getFormValues();
     resetForm({
       name: user.name ?? '',
       skills: user.profile?.skills ?? [],
-      education: preserveNewEntryMarkers(user.profile?.education ?? [], currentValues.education),
-      experience: preserveNewEntryMarkers(user.profile?.experience ?? [], currentValues.experience),
+      education: user.profile?.education ?? [],
+      experience: user.profile?.experience ?? [],
     });
-  }, [formIsDirty, getFormValues, markerKey, markerToken, resetForm, user]);
+  }, [formIsDirty, resetForm, user]);
 
   const saveProfile = useMutation({
     mutationFn: async (values: ProfileFormValues) => {
-      const toApiEntry = (entry: unknown) => {
-        if (entry === null || typeof entry !== 'object' || Array.isArray(entry)) return entry;
-        if (Reflect.get(entry, markerKey) !== markerToken) return entry;
-        return Object.fromEntries(Object.entries(entry).filter(([key]) => key !== markerKey));
-      };
-      const response = await updateProfile({
-        ...values,
-        education: values.education.map(toApiEntry),
-        experience: values.experience.map(toApiEntry),
-      });
+      const response = await updateProfile(values);
       if (!response.data.success || !response.data.data) {
         throw new Error(
           response.data.success
@@ -97,7 +68,10 @@ export function ProfileForm({ user }: { user: User }) {
 
   const submit = form.handleSubmit((values) => {
     setSuccessMessage(null);
-    saveProfile.mutate(values);
+    saveProfile.mutate({
+      ...values,
+      skills: values.skills?.map((skill) => skill.trim()).filter(Boolean),
+    });
   });
 
   return (
@@ -173,8 +147,8 @@ export function ProfileForm({ user }: { user: User }) {
           </section>
 
           <SkillsSection />
-          <EducationSection markerKey={markerKey} markerToken={markerToken} />
-          <ExperienceSection markerKey={markerKey} markerToken={markerToken} />
+          <EducationSection />
+          <ExperienceSection />
 
           <div className="sticky bottom-3 flex justify-end rounded-2xl border border-slate-200 bg-white/95 p-3 shadow-lg shadow-slate-900/10 backdrop-blur">
             <Button

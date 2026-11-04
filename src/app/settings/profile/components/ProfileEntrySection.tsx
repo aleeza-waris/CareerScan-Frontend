@@ -1,10 +1,10 @@
 'use client';
 
 import { useId, useState } from 'react';
-import { useFormContext, useWatch, type FieldPath } from 'react-hook-form';
+import { useFormContext, useWatch } from 'react-hook-form';
 import { Plus, Trash2 } from 'lucide-react';
 import { Button } from '@/components/common/Button';
-import type { ProfileFormValues } from '@/lib/validations/profile.schema';
+import type { ProfileFormInput } from '@/lib/validations/profile.schema';
 
 type EntryKind = 'education' | 'experience';
 type EntryField = { key: string; label: string; type: 'text' | 'date' | 'textarea'; placeholder?: string };
@@ -47,12 +47,11 @@ function keepScalarType(original: unknown, value: string): unknown {
   return value;
 }
 
-function createEntry(kind: EntryKind, markerKey: string, markerToken: symbol): Record<string, unknown> {
+function createEntry(kind: EntryKind): Record<string, unknown> {
   const fields = kind === 'education' ? educationFields : experienceFields;
   return {
     ...Object.fromEntries(fields.map(({ key }) => [key, ''])),
     [kind === 'education' ? 'currentlyStudying' : 'currentlyWorking']: false,
-    [markerKey]: markerToken,
   };
 }
 
@@ -60,16 +59,12 @@ export function ProfileEntrySection({
   kind,
   title,
   description,
-  markerKey,
-  markerToken,
 }: {
   kind: EntryKind;
   title: string;
   description: string;
-  markerKey: string;
-  markerToken: symbol;
 }) {
-  const { control, setValue } = useFormContext<ProfileFormValues>();
+  const { control, setValue } = useFormContext<ProfileFormInput>();
   const entries = useWatch({ control, name: kind }) ?? [];
 
   function changeEntries(nextEntries: unknown[]) {
@@ -83,7 +78,7 @@ export function ProfileEntrySection({
           <h2 id={`${kind}-heading`} className="text-lg font-semibold text-charcoal">{title}</h2>
           <p className="mt-1 max-w-2xl text-sm leading-5 text-slate-500">{description}</p>
         </div>
-        <Button type="button" variant="outline" onClick={() => changeEntries([...entries, createEntry(kind, markerKey, markerToken)])} className="min-h-10 border-slate-300 px-3 text-navy hover:bg-slate-50">
+        <Button type="button" variant="outline" onClick={() => changeEntries([...entries, createEntry(kind)])} className="min-h-10 border-slate-300 px-3 text-navy hover:bg-slate-50">
           <Plus aria-hidden="true" className="h-4 w-4" /> Add entry
         </Button>
       </div>
@@ -96,7 +91,6 @@ export function ProfileEntrySection({
               title={`${title} ${index + 1}`}
               entry={entry}
               index={index}
-              markerKey={markerKey}
               onChange={(updated) => changeEntries(entries.map((item, itemIndex) => itemIndex === index ? updated : item))}
               onRemove={() => changeEntries(entries.filter((_, itemIndex) => itemIndex !== index))}
             />
@@ -117,7 +111,6 @@ function ProfileEntryCard({
   title,
   entry,
   index,
-  markerKey,
   onChange,
   onRemove,
 }: {
@@ -125,52 +118,34 @@ function ProfileEntryCard({
   title: string;
   entry: unknown;
   index: number;
-  markerKey: string;
   onChange: (entry: unknown) => void;
   onRemove: () => void;
 }) {
   const [fieldName, setFieldName] = useState('');
   const [fieldValue, setFieldValue] = useState('');
-  const [customFieldError, setCustomFieldError] = useState<string | null>(null);
-  const { getFieldState } = useFormContext<ProfileFormValues>();
   const fields = kind === 'education' ? educationFields : experienceFields;
   const currentKey = kind === 'education' ? 'currentlyStudying' : 'currentlyWorking';
   const currentLabel = kind === 'education' ? 'I am currently studying here' : 'I currently work here';
   const record = isRecord(entry) ? entry : null;
   const isStructured = Boolean(record && fields.some(({ key }) => Object.hasOwn(record, key)));
-  const knownKeys = new Set([...fields.map(({ key }) => key), currentKey, markerKey]);
+  const knownKeys = new Set([...fields.map(({ key }) => key), currentKey]);
   const additional = record ? Object.entries(record).filter(([key]) => !knownKeys.has(key)) : [];
 
   function updateRecord(key: string, value: unknown) {
     onChange({ ...(record ?? {}), [key]: value });
   }
 
-  function fieldError(key: string) {
-    const path = `${kind}.${index}.${key}` as FieldPath<ProfileFormValues>;
-    const error = getFieldState(path).error?.message;
-    return typeof error === 'string' ? error : undefined;
-  }
-
   function addCustomField() {
-    const key = fieldName.trim();
-    if (!key) {
-      setCustomFieldError('Enter a name for this field.');
-      return;
-    }
-    if (key === markerKey) {
-      setCustomFieldError('That field name is reserved by the form.');
-      return;
-    }
-    if (record && Object.hasOwn(record, key)) {
-      setCustomFieldError('That field already exists in this entry.');
-      return;
-    }
-    const existingFields = record ?? { legacyValue: entry };
+    const key = fieldName;
+    const existingFields: Record<string, unknown> = record ?? { legacyValue: entry };
     const preservedValueKey = key === 'legacyValue' ? 'legacyValueOriginal' : 'legacyValue';
-    onChange({ ...existingFields, [key]: fieldValue, ...(!record ? { [preservedValueKey]: entry } : {}) });
+    onChange({
+      ...existingFields,
+      [key]: fieldValue,
+      ...(!record ? { [preservedValueKey]: entry } : {}),
+    });
     setFieldName('');
     setFieldValue('');
-    setCustomFieldError(null);
   }
 
   return (
@@ -186,7 +161,6 @@ function ProfileEntryCard({
         <div className="grid gap-4 sm:grid-cols-2">
           {fields.map((field) => {
             const value = record[field.key];
-            const error = fieldError(field.key);
             const inputId = `${kind}-${index}-${field.key}`;
             const nested = value !== null && typeof value === 'object';
             const inputType = field.type === 'date' && typeof value === 'string' && value !== '' && !/^\d{4}-\d{2}-\d{2}$/.test(value)
@@ -200,9 +174,8 @@ function ProfileEntryCard({
                 ) : field.type === 'textarea' ? (
                   <textarea id={inputId} value={typeof value === 'string' ? value : value == null ? '' : String(value)} onChange={(event) => updateRecord(field.key, event.target.value)} rows={3} placeholder={field.placeholder} className="w-full rounded-lg border border-slate-300 px-3 py-2.5 text-sm text-charcoal outline-none focus:border-coral focus:ring-2 focus:ring-coral/20" />
                 ) : (
-                  <input id={inputId} type={inputType} value={typeof value === 'string' || typeof value === 'number' ? String(value) : ''} onChange={(event) => updateRecord(field.key, event.target.value)} placeholder={field.placeholder} aria-invalid={Boolean(error)} aria-describedby={error ? `${inputId}-error` : undefined} className="min-h-11 w-full rounded-lg border border-slate-300 px-3 text-sm text-charcoal outline-none focus:border-coral focus:ring-2 focus:ring-coral/20" />
+                  <input id={inputId} type={inputType} value={typeof value === 'string' || typeof value === 'number' ? String(value) : ''} onChange={(event) => updateRecord(field.key, event.target.value)} placeholder={field.placeholder} className="min-h-11 w-full rounded-lg border border-slate-300 px-3 text-sm text-charcoal outline-none focus:border-coral focus:ring-2 focus:ring-coral/20" />
                 )}
-                {error && <p id={`${inputId}-error`} className="mt-1 text-xs text-rose-700">{error}</p>}
               </div>
             );
           })}
@@ -243,13 +216,12 @@ function ProfileEntryCard({
 
       <div className="mt-4 grid gap-2 border-t border-slate-100 pt-4 sm:grid-cols-[1fr_1.2fr_auto]">
         <label className="sr-only" htmlFor={`${kind}-${index}-custom-name`}>Additional field name</label>
-        <input id={`${kind}-${index}-custom-name`} value={fieldName} onChange={(event) => { setFieldName(event.target.value); setCustomFieldError(null); }} placeholder="Additional field name" className="min-h-10 min-w-0 rounded-lg border border-slate-300 px-3 text-sm text-charcoal outline-none focus:border-coral focus:ring-2 focus:ring-coral/20" />
+        <input id={`${kind}-${index}-custom-name`} value={fieldName} onChange={(event) => setFieldName(event.target.value)} placeholder="Additional field name" className="min-h-10 min-w-0 rounded-lg border border-slate-300 px-3 text-sm text-charcoal outline-none focus:border-coral focus:ring-2 focus:ring-coral/20" />
         <label className="sr-only" htmlFor={`${kind}-${index}-custom-value`}>Additional field value</label>
         <input id={`${kind}-${index}-custom-value`} value={fieldValue} onChange={(event) => setFieldValue(event.target.value)} placeholder="Value" className="min-h-10 min-w-0 rounded-lg border border-slate-300 px-3 text-sm text-charcoal outline-none focus:border-coral focus:ring-2 focus:ring-coral/20" />
-        <Button type="button" variant="ghost" disabled={!fieldName.trim()} onClick={addCustomField} className="min-h-10 justify-center px-3 text-navy hover:bg-[#edf2f8]">
+        <Button type="button" variant="ghost" onClick={addCustomField} className="min-h-10 justify-center px-3 text-navy hover:bg-[#edf2f8]">
           <Plus aria-hidden="true" className="h-4 w-4" /> Add field
         </Button>
-        {customFieldError && <p role="alert" className="text-xs text-rose-700 sm:col-span-3">{customFieldError}</p>}
       </div>
     </article>
   );

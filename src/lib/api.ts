@@ -71,6 +71,10 @@ export function getApiErrorMessage(error: unknown, fallback: string): string {
   if (/file.*(type|format|extension)|unsupported.*file|only.*(pdf|docx)|invalid file/.test(message)) return 'Choose a PDF or DOCX file and try again.';
   if (/file.*(large|size)|too large|exceeds.*size/.test(message)) return 'This file is too large. Choose a smaller file and try again.';
   if (/not found|does not exist|no longer available/.test(message)) return 'This item is no longer available. Refresh the page and try again.';
+  if (/being analyzed/.test(message)) return 'This job is being analyzed. Wait for it to finish, then try removing it again.';
+  if (/job.*analysis history|analysis history.*job/.test(message)) return 'This job has a saved analysis and cannot be removed. Keep it to preserve your results.';
+  if (/job.*cover letter|cover letter.*job/.test(message)) return 'This job has a saved cover letter and cannot be removed. Keep it to preserve your work.';
+  if (/job.*tailored cv|tailored cv.*job/.test(message)) return 'This job has a tailored CV and cannot be removed. Keep it to preserve your work.';
   if (/permission|not authorized|forbidden|access denied/.test(message)) return 'You do not have access to this item. Check that you are signed in to the correct account.';
   if (/rate limit|too many requests/.test(message)) return 'You have tried this several times. Wait a moment, then try again.';
   if (/timeout|timed out|temporarily unavailable/.test(message)) return 'This is taking longer than expected. Please try again in a moment.';

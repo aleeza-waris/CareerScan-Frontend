@@ -4,7 +4,7 @@ import { useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { ArrowLeft, BriefcaseBusiness, Eye, Pencil, Save, X } from 'lucide-react';
+import { ArrowDownToLine, ArrowLeft, BriefcaseBusiness, Pencil, Save, X } from 'lucide-react';
 import { useForm, useWatch } from 'react-hook-form';
 import { Button } from '@/components/common/Button';
 import { AppDialog } from '@/components/common/AppDialog';
@@ -12,7 +12,7 @@ import { ErrorAlert } from '@/components/common/ErrorAlert';
 import { LoadingSpinner } from '@/components/common/LoadingSpinner';
 import { TiptapDocumentEditor, plainTextToTiptapDocument } from '@/components/documents/TiptapDocumentEditor';
 import { getApiErrorMessage } from '@/lib/api';
-import { getCoverLetterById, updateCoverLetter } from '@/lib/coverLetterApi';
+import { downloadCoverLetter, getCoverLetterById, updateCoverLetter } from '@/lib/coverLetterApi';
 import type { ApiResponse, CoverLetter } from '@/lib/types';
 import { coverLetterContentSchema } from '@/lib/validations/document.schema';
 
@@ -30,6 +30,35 @@ function documentToPlainText(document: ReturnType<typeof plainTextToTiptapDocume
     if (block.type !== 'paragraph' && block.type !== 'heading') return '';
     return (block.content ?? []).map((node) => node.text).join('');
   }).join('\n');
+}
+
+function getExportFilename(contentDisposition: unknown, jobTitle: string | undefined, format: 'pdf' | 'docx') {
+  if (typeof contentDisposition === 'string') {
+    const match = contentDisposition.match(/filename\*?=(?:UTF-8''|"?)([^";]+)/i);
+    if (match?.[1]) {
+      try {
+        return decodeURIComponent(match[1].replace(/"$/, ''));
+      } catch {
+        return match[1].replace(/"$/, '');
+      }
+    }
+  }
+  const safeTitle = (jobTitle || 'cover-letter')
+    .replace(/[^a-zA-Z0-9_-]+/g, '-')
+    .replace(/^-+|-+$/g, '') || 'cover-letter';
+  return `${safeTitle}-cover-letter.${format}`;
+}
+
+function downloadBlob(blob: Blob, filename: string) {
+  const objectUrl = URL.createObjectURL(blob);
+  const link = document.createElement('a');
+  link.href = objectUrl;
+  link.download = filename;
+  link.style.display = 'none';
+  document.body.append(link);
+  link.click();
+  link.remove();
+  window.setTimeout(() => URL.revokeObjectURL(objectUrl), 1000);
 }
 
 export function CoverLetterDetailClient({ id }: { id: string }) {
@@ -64,6 +93,20 @@ function CoverLetterDocument({ coverLetter }: { coverLetter: EditableCoverLetter
       await queryClient.invalidateQueries({ queryKey: ['cover-letters'] });
     },
   });
+  const exportMutation = useMutation({
+    mutationFn: async (format: 'pdf' | 'docx') => ({
+      format,
+      response: await downloadCoverLetter(coverLetter.id, format),
+    }),
+    onSuccess: ({ format, response }) => {
+      downloadBlob(response.data, getExportFilename(
+        response.headers['content-disposition'],
+        coverLetter.job?.jobTitle,
+        format,
+      ));
+    },
+  });
+  const exportFormat = exportMutation.variables;
   useEffect(() => {
     if (!dirty) return;
     const warnBeforeUnload = (event: BeforeUnloadEvent) => {
@@ -118,12 +161,15 @@ function CoverLetterDocument({ coverLetter }: { coverLetter: EditableCoverLetter
             <Button type="submit" form="cover-letter-form" disabled={updateMutation.isPending || !dirty} isLoading={updateMutation.isPending} loadingText="Saving..."><Save className="h-4 w-4" /> Save</Button>
           </> : <>
             <Button type="button" variant="outline" onClick={() => setEditing(true)}><Pencil className="h-4 w-4" /> Edit</Button>
+            <Button type="button" variant="outline" disabled={exportMutation.isPending} isLoading={exportMutation.isPending && exportFormat === 'pdf'} onClick={() => exportMutation.mutate('pdf')}><ArrowDownToLine className="h-4 w-4" /> Download PDF</Button>
+            <Button type="button" variant="outline" disabled={exportMutation.isPending} isLoading={exportMutation.isPending && exportFormat === 'docx'} onClick={() => exportMutation.mutate('docx')}><ArrowDownToLine className="h-4 w-4" /> Download DOCX</Button>
             <Button type="button" variant="ghost" onClick={() => router.push('/cover-letters')}><ArrowLeft className="h-4 w-4" /> Back to list</Button>
           </>}
         </div>
       </header>
 
       {updateMutation.isError && editing && <ErrorAlert message={getApiErrorMessage(updateMutation.error, 'Your changes could not be saved. Please retry.')} />}
+      {exportMutation.isError && <ErrorAlert message={getApiErrorMessage(exportMutation.error, `The ${exportFormat?.toUpperCase() || ''} download could not be created. Please retry.`)} />}
       <AppDialog open={pendingExit !== null} title={pendingExit === 'discard' ? 'Discard your unsaved changes?' : 'Leave this letter?'} onClose={() => setPendingExit(null)}>
         <p className="text-sm leading-6 text-slate-600">{pendingExit === 'discard' ? 'Your recent edits will be lost. The last saved version will stay in your account.' : 'Your recent edits will be lost. The last saved version will stay in your account.'}</p>
         <div className="mt-6 flex justify-end gap-2"><Button variant="outline" onClick={() => setPendingExit(null)}>Keep editing</Button><Button className="bg-rose-700 hover:bg-rose-800" onClick={confirmExit}>{pendingExit === 'discard' ? 'Discard changes' : 'Leave page'}</Button></div>
@@ -140,7 +186,7 @@ function CoverLetterDocument({ coverLetter }: { coverLetter: EditableCoverLetter
             <div className="mb-8 border-b border-slate-100 pb-5"><h2 className="text-xl font-semibold text-charcoal">{title}</h2><p className="mt-2 text-sm text-slate-500">{coverLetter.job?.company || ''}</p></div>
             <p className="whitespace-pre-wrap break-words text-sm leading-7 text-charcoal">{coverLetter.content}</p>
           </div>
-          <p className="mx-auto mt-3 max-w-3xl text-xs text-slate-500"><Eye aria-hidden="true" className="mr-1 inline h-3.5 w-3.5" />This preview reflects the saved plain-text letter. The backend does not provide a cover letter export endpoint.</p>
+          <p className="mx-auto mt-3 max-w-3xl text-xs text-slate-500">This preview reflects the saved plain-text letter. Download a PDF or DOCX copy using the actions above.</p>
         </section>
       )}
 

@@ -2,12 +2,10 @@
 
 import { ProfileEntrySection } from './ProfileEntrySection';
 
-export function EducationSection({ markerKey, markerToken }: { markerKey: string; markerToken: symbol }) {
+export function EducationSection() {
   return (
     <ProfileEntrySection
       kind="education"
-      markerKey={markerKey}
-      markerToken={markerToken}
       title="Education"
       description="Add qualifications and study details. Existing custom fields are retained."
     />

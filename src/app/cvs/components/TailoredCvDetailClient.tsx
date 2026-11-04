@@ -3,7 +3,7 @@
 import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { Modal } from 'antd';
+import useApp from 'antd/es/app/useApp';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { ArrowDownToLine, ArrowLeft, BriefcaseBusiness, FileText, Pencil, Save, X } from 'lucide-react';
@@ -76,6 +76,7 @@ export function TailoredCvDetailClient({ id }: { id: string }) {
 function TailoredCvDocument({ cv }: { cv: TailoredCvDetail }) {
   const router = useRouter();
   const queryClient = useQueryClient();
+  const { modal } = useApp();
   const [editing, setEditing] = useState(false);
   const form = useForm<TailoredCvForm>({ resolver: zodResolver(tailoredCvContentSchema), defaultValues: { content: cv.content } });
   const content = useWatch({ control: form.control, name: 'content' }) ?? cv.content;
@@ -117,7 +118,7 @@ function TailoredCvDocument({ cv }: { cv: TailoredCvDetail }) {
       setEditing(false);
       return;
     }
-    Modal.confirm({
+    modal.confirm({
       title: 'Discard unsaved changes?',
       content: 'Your edits will be lost if you leave the editor.',
       okText: 'Discard changes',
@@ -136,7 +137,7 @@ function TailoredCvDocument({ cv }: { cv: TailoredCvDetail }) {
       router.push('/cvs?view=tailored');
       return;
     }
-    Modal.confirm({
+    modal.confirm({
       title: 'Leave with unsaved changes?',
       content: 'Your edits will be lost if you return to My CVs.',
       okText: 'Leave page',

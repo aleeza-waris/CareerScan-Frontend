@@ -13,3 +13,6 @@ export function createJob(payload: CreateJobPayload) {
   return api.post<ApiResponse<CreatedJob>>('/api/jobs', payload);
 }
 
+export function deleteJob(id: string) {
+  return api.delete<ApiResponse<{ id: string }>>(`/api/jobs/${encodeURIComponent(id)}`);
+}

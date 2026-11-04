@@ -1,8 +1,12 @@
 
 'use client';
 
-import { useState, useCallback } from 'react';
+import { useState, useCallback, useEffect, useRef } from 'react';
 import { useRouter } from 'next/navigation';
+import { useQueryClient } from '@tanstack/react-query';
+import { Eye, EyeOff } from 'lucide-react';
+import { zodResolver } from '@hookform/resolvers/zod';
+import { useForm } from 'react-hook-form';
 import { Button } from '@/components/common/Button';
 import { ErrorAlert } from '@/components/common/ErrorAlert';
 import { Input } from '@/components/common/Input';
@@ -15,7 +19,9 @@ import {
   saveReturnTo,
   setToken,
   setUser,
+  isAuthenticated,
 } from '@/lib/auth';
+import { authFormSchema, type AuthFormInput, type AuthFormValues } from '@/lib/validations/auth.schema';
 
 export default function AuthForm({
   initialMode,
@@ -27,10 +33,10 @@ export default function AuthForm({
   oauthError?: string;
 }) {
   const [mode, setMode] = useState<'login' | 'register'>(initialMode);
-  const [email, setEmail] = useState('');
-  const [password, setPassword] = useState('');
-  const [name, setName] = useState('');
-  const [loading, setLoading] = useState(false);
+  const [loginPasswordVisible, setLoginPasswordVisible] = useState(false);
+  const [registerPasswordVisible, setRegisterPasswordVisible] = useState(false);
+  const [emailLoading, setEmailLoading] = useState(false);
+  const [googleLoading, setGoogleLoading] = useState(false);
   const [error, setError] = useState<string | null>(() => {
     if (oauthError === 'OAUTH_DENIED') {
       return 'Google sign-in was cancelled. You can try again or sign in with your email.';
@@ -45,74 +51,129 @@ export default function AuthForm({
       : null;
   });
   const [message, setMessage] = useState<string | null>(null);
+  const form = useForm<AuthFormInput, unknown, AuthFormValues>({
+    resolver: zodResolver(authFormSchema),
+    defaultValues: { mode: initialMode, email: '', password: '', name: '' },
+    mode: 'onSubmit',
+  });
 
   const returnTo = getSafeReturnTo(
     initialReturnTo || getPendingReturnTo()
   );
 
   const router = useRouter();
+  const queryClient = useQueryClient();
+  const loginTabRef = useRef<HTMLButtonElement>(null);
+  const registerTabRef = useRef<HTMLButtonElement>(null);
+
+  const [redirecting, setRedirecting] = useState<boolean | null>(null);
+
+  useEffect(() => {
+    if (isAuthenticated()) {
+      // eslint-disable-next-line react-hooks/set-state-in-effect
+      setRedirecting(true);
+      router.replace('/dashboard');
+    } else {
+      setRedirecting(false);
+    }
+  }, [router]);
 
   function changeMode(nextMode: 'login' | 'register') {
     setMode(nextMode);
+    form.setValue('mode', nextMode);
+    form.clearErrors();
+    setLoginPasswordVisible(false);
+    setRegisterPasswordVisible(false);
     setError(null);
     setMessage(null);
   }
 
-  const handleLogin = useCallback(async (e: React.FormEvent) => {
-    e.preventDefault();
+  function handleTabKeyDown(event: React.KeyboardEvent<HTMLButtonElement>) {
+    let nextMode: 'login' | 'register' | null = null;
+    if (event.key === 'ArrowRight' || event.key === 'ArrowDown') {
+      nextMode = mode === 'login' ? 'register' : 'login';
+    } else if (event.key === 'ArrowLeft' || event.key === 'ArrowUp') {
+      nextMode = mode === 'login' ? 'register' : 'login';
+    } else if (event.key === 'Home') {
+      nextMode = 'login';
+    } else if (event.key === 'End') {
+      nextMode = 'register';
+    }
+
+    if (!nextMode) return;
+    event.preventDefault();
+    changeMode(nextMode);
+    if (nextMode === 'login') loginTabRef.current?.focus();
+    else registerTabRef.current?.focus();
+  }
+
+  const handleLogin = useCallback(async (values: Extract<AuthFormValues, { mode: 'login' }>) => {
     setError(null);
     setMessage(null);
-    setLoading(true);
+    setEmailLoading(true);
 
     try {
-      const response = await login(email, password);
+      const response = await login(values.email, values.password);
       const data = response.data;
 
       if (data.success && data.data) {
+        queryClient.clear();
         setToken(data.data.token);
         setUser(data.data.user);
         router.replace(returnTo);
       } else {
         setError(
-          'The server response did not include a valid sign-in session. Please try again.'
+          'We could not start your sign-in session. Please try again.'
         );
       }
     } catch (err: unknown) {
       setError(getApiErrorMessage(err, 'We could not sign you in. Check your email and password, then try again.'));
     } finally {
-      setLoading(false);
+      setEmailLoading(false);
     }
-  }, [email, password, returnTo, router]);
+  }, [queryClient, returnTo, router]);
 
-  const handleRegister = useCallback(async (e: React.FormEvent) => {
-    e.preventDefault();
+  const handleRegister = useCallback(async (values: Extract<AuthFormValues, { mode: 'register' }>) => {
     setError(null);
     setMessage(null);
-    setLoading(true);
+    setEmailLoading(true);
 
     try {
-      const response = await register(email, password, name);
+      const response = await register(values.email, values.password, values.name);
       const data = response.data;
 
       if (data.success) {
         setMessage('If this email address is eligible, a verification email has been sent. Check your inbox and spam folder to continue.');
-        setEmail('');
-        setPassword('');
-        setName('');
+        form.reset({ mode: 'register', email: '', password: '', name: '' });
       } else {
         setError(getApiErrorMessage(new Error(data.error), 'We could not create your account. Check your details and try again.'));
       }
     } catch (err: unknown) {
       setError(getApiErrorMessage(err, 'We could not create your account. Check your details and try again.'));
     } finally {
-      setLoading(false);
+      setEmailLoading(false);
     }
-  }, [email, password, name]);
+  }, [form]);
+
+  const handleSubmit = form.handleSubmit((values) =>
+    values.mode === 'login' ? handleLogin(values) : handleRegister(values)
+  );
 
   const handleGoogleSignIn = () => {
+    setGoogleLoading(true);
     saveReturnTo(returnTo);
     window.location.href = googleAuthUrl;
   };
+
+  if (redirecting !== false) {
+    return (
+      <main className="min-h-screen flex items-center justify-center bg-cream text-center px-6">
+        <p className="text-sm font-medium text-charcoal">
+          {redirecting ? 'Redirecting to your dashboard...' : 'Loading...'}
+        </p>
+      </main>
+    );
+  }
 
   return (
     <AuthLayout>
@@ -142,14 +203,20 @@ export default function AuthForm({
         <div
           className="mb-6 grid grid-cols-2 gap-1 rounded-xl bg-slate-100 p-1"
           role="tablist"
+          aria-orientation="horizontal"
           aria-label="Account access"
         >
           <button
+            ref={loginTabRef}
             type="button"
             role="tab"
+            id="auth-login-tab"
+            aria-controls="auth-login-panel"
             aria-selected={mode === 'login'}
+            tabIndex={mode === 'login' ? 0 : -1}
             onClick={() => changeMode('login')}
-            className={`min-h-10 rounded-lg text-sm font-semibold transition-colors ${
+            onKeyDown={handleTabKeyDown}
+            className={`min-h-10 rounded-lg text-sm font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-coral focus-visible:ring-offset-2 ${
               mode === 'login'
                 ? 'bg-white text-navy shadow-sm'
                 : 'text-slate-600 hover:text-charcoal'
@@ -159,11 +226,16 @@ export default function AuthForm({
           </button>
 
           <button
+            ref={registerTabRef}
             type="button"
             role="tab"
+            id="auth-register-tab"
+            aria-controls="auth-register-panel"
             aria-selected={mode === 'register'}
+            tabIndex={mode === 'register' ? 0 : -1}
             onClick={() => changeMode('register')}
-            className={`min-h-10 rounded-lg text-sm font-semibold transition-colors ${
+            onKeyDown={handleTabKeyDown}
+            className={`min-h-10 rounded-lg text-sm font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-coral focus-visible:ring-offset-2 ${
               mode === 'register'
                 ? 'bg-white text-navy shadow-sm'
                 : 'text-slate-600 hover:text-charcoal'
@@ -173,25 +245,47 @@ export default function AuthForm({
           </button>
         </div>
 
-        {mode === 'login' ? (
-          <form onSubmit={handleLogin} className="space-y-4">
+        <div
+          id="auth-login-panel"
+          role="tabpanel"
+          aria-labelledby="auth-login-tab"
+          tabIndex={mode === 'login' ? 0 : -1}
+          hidden={mode !== 'login'}
+        >
+        {mode === 'login' && (
+          <form onSubmit={handleSubmit} noValidate className="space-y-4">
+            <input type="hidden" {...form.register('mode')} value={mode} />
             <Input
+              {...form.register('email')}
               label="Email"
               type="email"
               placeholder="you@example.com"
-              value={email}
-              onChange={(e) => setEmail(e.target.value)}
-              required
+              autoComplete="email"
+              error={form.formState.errors.email?.message}
             />
 
-            <Input
-              label="Password"
-              type="password"
-              placeholder="Password"
-              value={password}
-              onChange={(e) => setPassword(e.target.value)}
-              required
-            />
+            <div className="relative">
+              <Input
+                {...form.register('password')}
+                label="Password"
+                type={loginPasswordVisible ? 'text' : 'password'}
+                placeholder="Password"
+                autoComplete="current-password"
+                error={form.formState.errors.password?.message}
+                className="pr-12"
+              />
+              <button
+                type="button"
+                aria-label={loginPasswordVisible ? 'Hide password' : 'Show password'}
+                aria-pressed={loginPasswordVisible}
+                onClick={() => setLoginPasswordVisible((visible) => !visible)}
+                className="absolute right-2 top-8 inline-flex h-8 w-8 items-center justify-center rounded-lg text-slate-500 hover:bg-slate-100 hover:text-charcoal focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-coral"
+              >
+                {loginPasswordVisible
+                  ? <EyeOff aria-hidden="true" className="h-4 w-4" />
+                  : <Eye aria-hidden="true" className="h-4 w-4" />}
+              </button>
+            </div>
 
             {error && (
               <div role="alert">
@@ -204,7 +298,7 @@ export default function AuthForm({
             <Button
               type="submit"
               variant="primary"
-              isLoading={loading}
+              isLoading={emailLoading}
               className="mt-2 w-full"
             >
               Sign In
@@ -222,40 +316,63 @@ export default function AuthForm({
             </p>
 
             <GoogleSignInButton
-              loading={loading}
+              loading={googleLoading}
               onClick={handleGoogleSignIn}
             />
           </form>
-        ) : (
-          <form onSubmit={handleRegister} className="space-y-4">
+        )}
+        </div>
+
+        <div
+          id="auth-register-panel"
+          role="tabpanel"
+          aria-labelledby="auth-register-tab"
+          tabIndex={mode === 'register' ? 0 : -1}
+          hidden={mode !== 'register'}
+        >
+        {mode === 'register' && (
+          <form onSubmit={handleSubmit} noValidate className="space-y-4">
+            <input type="hidden" {...form.register('mode')} value={mode} />
             <Input
-              label="Full Name"
+              {...form.register('name')}
+              label="Full Name (optional)"
               type="text"
               placeholder="Jane Doe"
-              value={name}
-              onChange={(e) => setName(e.target.value)}
-              required
-              maxLength={120}
+              autoComplete="name"
+              error={form.formState.errors.name?.message}
             />
 
             <Input
+              {...form.register('email')}
               label="Email"
               type="email"
               placeholder="you@example.com"
-              value={email}
-              onChange={(e) => setEmail(e.target.value)}
-              required
+              autoComplete="email"
+              error={form.formState.errors.email?.message}
             />
 
-            <Input
-              label="Password"
-              type="password"
-              placeholder="Password"
-              value={password}
-              onChange={(e) => setPassword(e.target.value)}
-              required
-              minLength={8}
-            />
+            <div className="relative">
+              <Input
+                {...form.register('password')}
+                label="Password"
+                type={registerPasswordVisible ? 'text' : 'password'}
+                placeholder="Password"
+                autoComplete="new-password"
+                error={form.formState.errors.password?.message}
+                className="pr-12"
+              />
+              <button
+                type="button"
+                aria-label={registerPasswordVisible ? 'Hide password' : 'Show password'}
+                aria-pressed={registerPasswordVisible}
+                onClick={() => setRegisterPasswordVisible((visible) => !visible)}
+                className="absolute right-2 top-8 inline-flex h-8 w-8 items-center justify-center rounded-lg text-slate-500 hover:bg-slate-100 hover:text-charcoal focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-coral"
+              >
+                {registerPasswordVisible
+                  ? <EyeOff aria-hidden="true" className="h-4 w-4" />
+                  : <Eye aria-hidden="true" className="h-4 w-4" />}
+              </button>
+            </div>
 
             <p className="text-xs text-muted-foreground">
               Password must be at least 8 characters
@@ -276,7 +393,7 @@ export default function AuthForm({
             <Button
               type="submit"
               variant="primary"
-              isLoading={loading}
+              isLoading={emailLoading}
               className="mt-2 w-full"
             >
               Create Account
@@ -294,11 +411,12 @@ export default function AuthForm({
             </p>
 
             <GoogleSignInButton
-              loading={loading}
+              loading={googleLoading}
               onClick={handleGoogleSignIn}
             />
           </form>
         )}
+        </div>
 
         <p className="mt-6 text-center text-xs leading-5 text-slate-500">
           Use the email address associated with your CareerScan AI account.

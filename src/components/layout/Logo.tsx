@@ -2,7 +2,7 @@
 import Image from 'next/image';
 
 export function Logo({
-  className = 'h-14 w-40',
+  className = 'h-14 w-48',
   isDark = false,
 }: {
   className?: string;
@@ -14,10 +14,9 @@ export function Logo({
         src={isDark ? '/dark-logo.png' : '/primary-logo.png'}
         alt="CareerScan AI"
         fill
-        sizes="(max-width: 640px) 160px, 216px"
+        sizes="(max-width: 640px) 176px, 224px"
         className="object-contain"
       />
     </div>
   );
 }
-

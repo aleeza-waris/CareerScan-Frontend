@@ -16,10 +16,10 @@ export function login(email: string, password: string) {
 }
 
 // Register a new account.
-export function register(email: string, password: string, name: string) {
+export function register(email: string, password: string, name?: string) {
   return api.post<ApiResponse<never>>(
     '/api/auth/register',
-    { email, password, name },
+    { email, password, ...(name === undefined ? {} : { name }) },
     publicAuthConfig
   );
 }

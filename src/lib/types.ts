@@ -16,10 +16,10 @@ export interface UserProfile {
 }
 
 export interface UpdateProfileData {
-  name: string;
-  skills: string[];
-  education: unknown[];
-  experience: unknown[];
+  name?: string;
+  skills?: string[];
+  education?: unknown[];
+  experience?: unknown[];
 }
 
 export interface AuthTokens {
@@ -118,13 +118,21 @@ export interface CoverLetter {
 
 export type TiptapMark = { type: 'bold' | 'italic' };
 export type TiptapTextNode = { type: 'text'; text: string; marks?: TiptapMark[] };
-export type TiptapTextBlock = {
-  type: 'paragraph' | 'heading';
-  attrs?: { level?: number };
+export type TiptapParagraph = { type: 'paragraph'; content?: TiptapTextNode[] };
+export type TiptapHeading = {
+  type: 'heading';
+  attrs?: { level?: 1 | 2 | 3 | 4 | 5 | 6 };
   content?: TiptapTextNode[];
 };
-export type TiptapListItem = { type: 'listItem'; content?: TiptapTextBlock[] };
-export type TiptapListNode = { type: 'bulletList' | 'orderedList'; content?: TiptapListItem[] };
+export type TiptapTextBlock = TiptapParagraph | TiptapHeading;
+export type TiptapListItem = { type: 'listItem'; content: TiptapParagraph[] };
+export type TiptapBulletList = { type: 'bulletList'; content: TiptapListItem[] };
+export type TiptapOrderedList = {
+  type: 'orderedList';
+  attrs?: { start?: number; type?: '1' | 'a' | 'A' | 'i' | 'I' | null };
+  content: TiptapListItem[];
+};
+export type TiptapListNode = TiptapBulletList | TiptapOrderedList;
 export interface TiptapDocument {
   type: 'doc';
   content: Array<TiptapTextBlock | TiptapListNode>;
@@ -162,4 +170,3 @@ export interface NavItem {
   href: string;
   icon: ComponentType<{ className?: string }>;
 }
-

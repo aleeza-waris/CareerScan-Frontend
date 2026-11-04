@@ -28,9 +28,15 @@ function responseData<T>(response: { data: ApiResponse<T> }): T {
 export function TailoredCvGenerateModal({ open, onClose }: { open: boolean; onClose: () => void }) {
   const router = useRouter();
   const queryClient = useQueryClient();
-  const cvsQuery = useQuery({ queryKey: ['cvs', 'active'], queryFn: async () => responseData(await listCvs()).resumes, enabled: open });
-  const jobsQuery = useQuery({ queryKey: ['jobs'], queryFn: async () => responseData(await listJobs()).jobs, enabled: open });
-  const form = useForm<GenerateTailoredCvForm>({ resolver: zodResolver(tailoredCvGenerationSchema), defaultValues: { cvVersionId: '', jobApplicationId: '' } });
+  const cvsQuery = useQuery(
+    { queryKey: ['cvs', 'active'], 
+      queryFn: async () => responseData(await listCvs()).resumes, enabled: open });
+  const jobsQuery = useQuery(
+    { queryKey: ['jobs'],
+       queryFn: async () => responseData(await listJobs()).jobs, enabled: open });
+  const form = useForm<GenerateTailoredCvForm>(
+    { resolver: zodResolver(tailoredCvGenerationSchema), 
+      defaultValues: { cvVersionId: '', jobApplicationId: '' } });
   const selectedCvId = useWatch({ control: form.control, name: 'cvVersionId' });
   const selectedJobId = useWatch({ control: form.control, name: 'jobApplicationId' });
   const eligibleCvs = (cvsQuery.data ?? []).filter((cv) => !cv.isArchived && !cv.isTailored);

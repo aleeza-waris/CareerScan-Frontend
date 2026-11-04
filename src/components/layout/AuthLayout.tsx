@@ -20,7 +20,7 @@ export function AuthLayout({ children }: { children: React.ReactNode }) {
         aria-label="CareerScan AI home"
         className="mx-auto block rounded-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-coral"
       >
-        <Logo className="h-20 w-48 sm:h-24 sm:w-56" />
+        <Logo className="h-14 w-48 sm:h-16 sm:w-56" />
       </Link>
 
       <div className="relative mx-auto flex w-full max-w-md flex-1 items-center justify-center py-5 sm:py-6">

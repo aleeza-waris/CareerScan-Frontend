@@ -18,6 +18,12 @@ export function getCoverLetterById(id: string) {
   );
 }
 
+export function downloadCoverLetter(id: string, format: 'pdf' | 'docx') {
+  return api.get<Blob>(`/api/cover-letters/${encodeURIComponent(id)}/${format}`, {
+    responseType: 'blob',
+  });
+}
+
 export function updateCoverLetter(id: string, content: string) {
   return api.put<ApiResponse<{ coverLetter: CoverLetter & { content: string } }>>(
     `/api/cover-letters/${encodeURIComponent(id)}`,

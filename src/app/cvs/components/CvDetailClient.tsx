@@ -53,6 +53,7 @@ export function CvDetailClient({ id }: { id: string }) {
 
 function CvDetail({ cv, onPreview, previewOpen, onClosePreview }: { cv: CvVersion; onPreview: () => void; previewOpen: boolean; onClosePreview: () => void }) {
   const queryClient = useQueryClient();
+  const [validationMessage, setValidationMessage] = useState<string | null>(null);
   const form = useForm<UpdateCvTextFormValues>({
     resolver: zodResolver(updateCvTextSchema),
     defaultValues: { extractedText: cv.extractedText ?? '' },
@@ -61,6 +62,7 @@ function CvDetail({ cv, onPreview, previewOpen, onClosePreview }: { cv: CvVersio
   const formIsDirty = form.formState.isDirty;
   const resetForm = form.reset;
   const extractedText = useWatch({ control: form.control, name: 'extractedText' }) ?? '';
+  const extractedTextField = form.register('extractedText');
   useEffect(() => {
     if (!formIsDirty) resetForm({ extractedText: cv.extractedText ?? '' });
   }, [cv.extractedText, formIsDirty, resetForm]);
@@ -78,6 +80,19 @@ function CvDetail({ cv, onPreview, previewOpen, onClosePreview }: { cv: CvVersio
   });
 
   const canEdit = !cv.isTailored && !cv.isArchived;
+  const submitForm = form.handleSubmit(
+    (values) => {
+      setValidationMessage(null);
+      updateMutation.mutate(values);
+    },
+    (errors) => {
+      const message = errors.extractedText?.message;
+      if (!message) return;
+      form.reset({ extractedText: cv.extractedText ?? '' });
+      updateMutation.reset();
+      setValidationMessage(`${message} Your saved CV text has been restored; no changes were made.`);
+    },
+  );
   return (
     <div className="mx-auto max-w-5xl space-y-6">
       <Link href="/cvs" className="inline-flex min-h-9 items-center gap-2 rounded-lg px-2 text-sm font-medium text-navy hover:bg-[#edf2f8] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-coral"><ArrowLeft className="h-4 w-4" /> Back to CVs</Link>
@@ -100,9 +115,10 @@ function CvDetail({ cv, onPreview, previewOpen, onClosePreview }: { cv: CvVersio
         <section className="rounded-2xl border border-slate-200 bg-white p-5 sm:p-7">
           <div className="mb-4"><h2 className="text-lg font-semibold text-charcoal">Extracted CV text</h2><p className="mt-1 text-sm text-slate-500">Review and update the text used by CV workflows. This does not replace the original uploaded file.</p></div>
           {updateMutation.isError && <div className="mb-4"><ErrorAlert message={getApiErrorMessage(updateMutation.error, 'The extracted text could not be saved.')} /></div>}
+          {validationMessage && <p role="alert" className="mb-4 rounded-lg bg-amber-50 px-3 py-2 text-sm text-amber-900">{validationMessage}</p>}
           {updateMutation.isSuccess && !form.formState.isDirty && <p role="status" className="mb-4 rounded-lg bg-emerald-50 px-3 py-2 text-sm text-emerald-800">Extracted text saved.</p>}
-          <form onSubmit={form.handleSubmit((values) => updateMutation.mutate(values))} noValidate>
-            <textarea {...form.register('extractedText')} rows={20} maxLength={50000} aria-invalid={Boolean(form.formState.errors.extractedText)} className="w-full rounded-xl border border-slate-300 px-3.5 py-3 font-mono text-sm leading-6 text-charcoal outline-none focus:border-coral focus:ring-2 focus:ring-coral/20" />
+          <form onSubmit={submitForm} noValidate>
+            <textarea {...extractedTextField} onChange={(event) => { extractedTextField.onChange(event); setValidationMessage(null); }} rows={20} maxLength={50000} aria-invalid={Boolean(form.formState.errors.extractedText)} className="w-full rounded-xl border border-slate-300 px-3.5 py-3 font-mono text-sm leading-6 text-charcoal outline-none focus:border-coral focus:ring-2 focus:ring-coral/20" />
             <div className="mt-2 flex flex-wrap items-center justify-between gap-2"><div>{form.formState.errors.extractedText?.message && <p className="text-xs text-rose-700">{form.formState.errors.extractedText.message}</p>}<p className="text-xs text-slate-500">{extractedText.length}/50,000 characters</p></div><Button type="submit" isLoading={updateMutation.isPending} disabled={!form.formState.isDirty || updateMutation.isPending}><Save className="h-4 w-4" /> Save extracted text</Button></div>
           </form>
         </section>
@@ -117,4 +133,3 @@ function CvDetail({ cv, onPreview, previewOpen, onClosePreview }: { cv: CvVersio
 function MetaCard({ label, value }: { label: string; value: string }) {
   return <div className="rounded-xl border border-slate-200 bg-white p-4"><p className="text-xs font-medium uppercase tracking-wide text-slate-500">{label}</p><p className="mt-1 font-semibold text-charcoal">{value}</p></div>;
 }
-
